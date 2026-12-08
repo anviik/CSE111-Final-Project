@@ -128,7 +128,7 @@ def createShiftStaffView(conn):
 def searchCatsByBreed(conn):
     print("++++++++++++++++++++++++++++++++++")
     print("1. Search cats by breed")
-    breed = input("Enter breed or part of it (ex: persian): ")
+    breed = input("Enter breed or part of it (ex: shorthair): ")
 
     sql = """
         SELECT c.cat_id,c.cat_name, c.breed_name, b.size
@@ -157,11 +157,23 @@ def searchCatsByBreed(conn):
 def addCat(conn):
     print("++++++++++++++++++++++++++++++++++")
     print("2. Add a New Cat")
-    cat_name = input("Enter cat's name: ")
-    breed_name = input("Enter cat's breed: ")
-    age = int(input("Enter cat's age: "))
-    weight = float(input("Enter cat's weight: "))
-    intake_date = input("Enter cat's intake date (YYYY-MM-DD): ")
+    cat_name = validateText("Enter cat's name: ")
+    breed_name = validateText("Enter cat's breed: ")
+
+    # check the breed exists in the Breeds table (NOCASE: "siberian" matches "Siberian")
+    cursor = conn.execute("SELECT breed_name FROM Breeds WHERE breed_name = ? COLLATE NOCASE;", (breed_name,))
+    breed = cursor.fetchone()
+    if breed is None:
+        print("That breed is not in the system. Use option 1 to see breeds.")
+        return
+    breed_name = breed[0]   # use the spelling stored in Breeds
+
+    age = validateAge()
+    weight = validateWeight()
+    intake_date = validateDate("Enter cat's intake date (YYYY-MM-DD): ")
+    if intake_date is None:
+        return
+
     sql = """
         INSERT INTO Cats (cat_name, breed_name, age,
                             weight, intake_date, in_shelter)
@@ -199,8 +211,6 @@ def fosterOpenSpots(conn):
     else:
         print(f"No fosters have {min_open} or more open spots.")
     print("++++++++++++++++++++++++++++++++++")
-
-# Option 3:
 
 # Option 4: View shift staffing information
     # user can view minimum number of staff for each
@@ -309,20 +319,27 @@ def updateMinStaff(conn):
     if shift_date is None:
         return
 
+    # each area can have more than one shift per day, so ask which one
+    shift_start = input("Enter shift start time (07:00, 11:00, 15:00): ").strip()
+    if shift_start not in ("07:00", "11:00", "15:00"):
+        print("Invalid start time.")
+        return
+
     sql = """
         UPDATE Shifts
         SET min_staff = ?
         WHERE area = ?
-            AND shift_date = ?;
+            AND shift_date = ?
+            AND shift_start = ?;
     """
 
-    cursor = conn.execute(sql, (min_staff, area, shift_date))
+    cursor = conn.execute(sql, (min_staff, area, shift_date, shift_start))
     conn.commit()
 
     if cursor.rowcount > 0:
-        print(f"Minimum staff for area {area} on {shift_date} has been updated!")
+        print(f"Minimum staff for area {area} on {shift_date} at {shift_start} has been updated!")
     else:
-        print(f"No shifts found for area {area} on {shift_date}")
+        print(f"No shift found for area {area} on {shift_date} at {shift_start}")
     print("++++++++++++++++++++++++++++++++++")
 
 # Option 7: Remove a staff member from a shift
@@ -395,6 +412,7 @@ def findCatsByDate(conn):
 def main():
     database = "Checkpoint2-dbase.sqlite3"
     conn = openConnection(database)
+    createShiftStaffView(conn)
 
     while True:
         print("\n===== CAT SHELTER MANAGEMENT =====")
@@ -406,7 +424,7 @@ def main():
         print("6. Update minimum staff required")
         print("7. Remove a staff member from a shift")
         print("8. Find cats seen by a vet between certain dates")
-        print("10. Exit")
+        print("9. Exit")
         choice = input("Enter your choice: ")
         # if the user types letters where a number is expected,
         # show a message instead of crashing the program
@@ -427,7 +445,7 @@ def main():
                 removeStaffFromShift(conn)
             elif choice == "8":
                 findCatsByDate(conn)
-            elif choice == "10":
+            elif choice == "9":
                 print("Thank you!")
                 break
             else:
