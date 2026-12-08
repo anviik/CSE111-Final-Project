@@ -284,27 +284,32 @@ def main():
         print("8. Find cats seen by a vet between certain dates")
         print("10. Exit")
         choice = input("Enter your choice: ")
-        if choice == "1":
-            searchCatsByBreed(conn)
-        elif choice == "2":
-            addCat(conn)
-        elif choice == "3":
-            fosterOpenSpots(conn)
-        elif choice == "4":
-            viewShiftStaff(conn)
-        elif choice == "5":
-            placeCatWithFoster(conn)
-        elif choice == "6":
-            updateMinStaff(conn)
-        elif choice == "7":
-            removeStaffFromShift(conn)
-        elif choice == "8":
-            findCatsByDate(conn)
-        elif choice == "10":
-            print("Thank you!")
-            break
-        else:
-            print("Invalid choice. Try again")
+        # if the user types letters where a number is expected,
+        # show a message instead of crashing the program
+        try:
+            if choice == "1":
+                searchCatsByBreed(conn)
+            elif choice == "2":
+                addCat(conn)
+            elif choice == "3":
+                fosterOpenSpots(conn)
+            elif choice == "4":
+                viewShiftStaff(conn)
+            elif choice == "5":
+                placeCatWithFoster(conn)
+            elif choice == "6":
+                updateMinStaff(conn)
+            elif choice == "7":
+                removeStaffFromShift(conn)
+            elif choice == "8":
+                findCatsByDate(conn)
+            elif choice == "10":
+                print("Thank you!")
+                break
+            else:
+                print("Invalid choice. Try again")
+        except ValueError:
+            print("Invalid input. Please enter a number where an ID or amount is asked.")
 
     closeConnection(conn)
 
