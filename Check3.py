@@ -1,15 +1,23 @@
+# cat shelter management - cse 111 checkpoint 3
+# anvi kudaraya & marisol lopez lomeli
+# menu based program that runs sql on our sqlite database
+
 import sqlite3
 #from sqlite3 import Error
 from datetime import datetime
 
+# connect to the .sqlite3 file
 def openConnection(dbFile):
     conn = sqlite3.connect(dbFile)
     return conn
 
+# close it when the user exits
 def closeConnection(conn):
     conn.close()
 
-# Validate age
+# helper functions below keep asking until the input is ok so the program doesnt crash on bad input
+
+# age has to be a whole number, 0 or more
 def validateAge():
     while True:
         try:
@@ -20,7 +28,7 @@ def validateAge():
         except ValueError:
             print("Please enter a valid whole number.")
 
-# Validate weight
+# weight can be a decimal but has to be more than 0
 def validateWeight():
     while True:
         try:
@@ -31,7 +39,7 @@ def validateWeight():
         except ValueError:
             print("Please enter a valid number.")
 
-# Validate area for shifts
+# shelter only has areas a, b, c. returns None if user wants to go back to menu
 def validateArea():
     while True:
         area = input("Enter desired area (A, B, C): ").upper()
@@ -47,7 +55,7 @@ def validateArea():
             print("Invalid choice. Returning to main menu.")
             return None
 
-# Validate minimum staff
+# min staff has to be at least 1. returns None if user goes back to menu
 def validateMinStaff():
     while True:
         try:
@@ -67,7 +75,7 @@ def validateMinStaff():
             print("Invalid choice. Returning to main menu.")
             return None
         
-# Validate date
+# date has to be yyyy-mm-dd, strptime throws ValueError if its not a real date
 def validateDate(prompt):
     while True:
         date = input(prompt)
@@ -85,6 +93,7 @@ def validateDate(prompt):
                 print("Invalid choice. Returning to main menu.")
                 return None
 
+# makes sure text fields like name arent left blank
 def validateText(prompt):
     while True:
         value = input(prompt).strip()
@@ -92,7 +101,8 @@ def validateText(prompt):
             return value
         print("This field cannot be empty.")
 
-#CREATE ShiftStaff View with python
+# makes the shiftstaff view (shift date, min staff, area)
+# drop first so it doesnt error if the view is already there
 def createShiftStaffView(conn):
     sql = """
             DROP VIEW IF EXISTS ShiftStaff;
@@ -102,8 +112,8 @@ def createShiftStaffView(conn):
         """
     conn.executescript(sql)
 
-# Option 1: Search cats by breed
-    # User types a breed (or part of a multibreed) and sees matching cats using INNER JOIN between Cats table and Breeds table
+# option 1: search cats by breed
+    # user types a breed (or part of one) and we join cats with breeds to also show size
 def searchCatsByBreed(conn):
     print("++++++++++++++++++++++++++++++++++")
     print("1. Search cats by breed")
@@ -116,6 +126,7 @@ def searchCatsByBreed(conn):
         WHERE c.breed_name LIKE ?
         ORDER BY c.cat_name;
     """
+    # % on both sides so like matches part of the name
     cursor = conn.execute(sql, ("%" + breed + "%",))
     rows = cursor.fetchall()
     if rows:
@@ -127,22 +138,21 @@ def searchCatsByBreed(conn):
         print("No cats found for that breed.")
     print("++++++++++++++++++++++++++++++++++")
 
-# Option 2: Add a new cat
-    # User can add a new cat to the system inputs all required info
+# option 2: add a new cat
+    # user enters the cats info and it gets inserted into cats in_shelter is set to 1 since a new cat starts in the shelter
 def addCat(conn):
     print("++++++++++++++++++++++++++++++++++")
     print("2. Add a New Cat")
     cat_name = validateText("Enter cat's name: ")
     breed_name = validateText("Enter cat's breed: ")
 
-    # check the breed exists in the Breeds table (NOCASE: "siberian" matches "Siberian")
+    # check the breed is in the breeds table first (nocase so capitals dont matter)
     cursor = conn.execute("SELECT breed_name FROM Breeds WHERE breed_name = ? COLLATE NOCASE;", (breed_name,))
     breed = cursor.fetchone()
     if breed is None:
         print("That breed is not in the system. Use option 1 to see breeds.")
         return
-    breed_name = breed[0]   # use the spelling stored in Breeds
-
+    breed_name = breed[0]   # save it how its spelled in breeds
     age = validateAge()
     weight = validateWeight()
     intake_date = validateDate("Enter cat's intake date (YYYY-MM-DD): ")
@@ -160,8 +170,8 @@ def addCat(conn):
     print("New cat successfully added!")
     print("++++++++++++++++++++++++++++++++++")
 
-# Option 3: Foster homes with open spots
-    # User sees which fosters have room for more cats.COUNT + GROUP BY counts each foster's current cats (a placement with no end_date means the cat is still there)
+# option 3: foster homes with open spots
+    # shows fosters that have room for more cats a placement with no end_date means the cat is still there, so we count those left join so fosters with 0 cats still show up
 def fosterOpenSpots(conn):
     print("++++++++++++++++++++++++++++++++++")
     print("3. Foster homes with minimum open spots")
@@ -187,8 +197,8 @@ def fosterOpenSpots(conn):
         print(f"No fosters have {min_open} or more open spots.")
     print("++++++++++++++++++++++++++++++++++")
 
-# Option 4: View shift staffing information
-    # user can view minimum number of staff for each shift date from an area of their choice
+# option 4: view shift staffing info
+    # user picks an area and sees the min staff for each shift date this one uses the shiftstaff view instead of the shifts table
 def viewShiftStaff(conn):
     print("++++++++++++++++++++++++++++++++++")
     print("4. View shift staffing information")
@@ -212,8 +222,8 @@ def viewShiftStaff(conn):
         print("No shift information found for that area.")
     print("++++++++++++++++++++++++++++++++++")
 
-# Option 5: Place a cat with a foster
-    # User places a cat with a foster. Inserting into FosterPlacement runs trg_new_foster_placement, which sets the cat's in_shelter to 0 (cat no longer in the shelter)
+# option 5: place a cat with a foster
+    # inserting into fosterplacement fires trg_new_foster_placement the trigger sets in_shelter to 0 and closes the cats old placement if it had one
 def placeCatWithFoster(conn):
     print("++++++++++++++++++++++++++++++++++")
     print("5. Place a cat with a foster")
@@ -237,7 +247,7 @@ def placeCatWithFoster(conn):
         print("No foster found with that ID.")
         return
 
-    # check that foster has room
+    # count cats the foster has right now and compare to max_capacity
     cursor = conn.execute("""
         SELECT COUNT(*)
         FROM FosterPlacement
@@ -249,6 +259,7 @@ def placeCatWithFoster(conn):
         print("Foster is already full.")
         return
 
+    # end_date is null because the placement is still going
     sql = """
         INSERT INTO FosterPlacement (cat_id, foster_id, start_date, end_date)
         VALUES (?, ?, ?, NULL);
@@ -256,6 +267,7 @@ def placeCatWithFoster(conn):
     try:
         conn.execute(sql, (cat_id, foster_id, start_date))
         conn.commit()
+    # same cat, foster, and start date already exists (primary key)
     except sqlite3.IntegrityError:
         print("That placement already exists.")
         return
@@ -269,9 +281,8 @@ def placeCatWithFoster(conn):
         print(f"{cat[0]} is no longer in the shelter.")
     print("++++++++++++++++++++++++++++++++++")
 
-# Option 6: Update minimum staff
-    # User can update minumum staff needed for an
-    # area in a specific shift
+# option 6: update minimum staff
+    # user changes the min staff needed for one shift (picked by area, date, and start time)
 def updateMinStaff(conn):
     print("++++++++++++++++++++++++++++++++++")
     print("6. Update minimum staff required on an area for a given shift")
@@ -303,14 +314,15 @@ def updateMinStaff(conn):
     cursor = conn.execute(sql, (min_staff, area, shift_date, shift_start))
     conn.commit()
 
+    # rowcount is 0 if no shift matched
     if cursor.rowcount > 0:
         print(f"Minimum staff for area {area} on {shift_date} at {shift_start} has been updated!")
     else:
         print(f"No shift found for area {area} on {shift_date} at {shift_start}")
     print("++++++++++++++++++++++++++++++++++")
 
-# Option 7: Remove a staff member from a shift
-    # User picks a date and sees who is working that day (with staff ID and shift ID), then removes a staff member from a shift (DELETE from ShiftAssignment table)
+# option 7: remove a staff member from a shift
+    # user picks a date, we list everyone working that day, then they pick a row and we delete it from shiftassignment
 def removeStaffFromShift(conn):
     print("++++++++++++++++++++++++++++++++++")
     print("7. Remove a staff member from a shift")
@@ -318,7 +330,7 @@ def removeStaffFromShift(conn):
     if shift_date is None:
         return
 
-    # show everyone working that day so the user can find the IDs
+    # join shiftassignment with shifts and staff to get the times and names
     cursor = conn.execute("""
         SELECT sh.shift_id, sh.area, sh.shift_start, sh.shift_end,
                s.staff_id, s.staff_firstname || ' ' || s.staff_lastname, sa.assigned_role
@@ -340,12 +352,13 @@ def removeStaffFromShift(conn):
         print(f"{i:<5}{row[0]:<10}{row[1]:<6}{row[2] + '-' + row[3]:<13}{row[5]:<21}{row[6]}")
     print()
 
-    # user picks a row number instead of typing staff ID and shift ID
+    # user picks a row number instead of typing the staff id and shift id
     choice = int(input("Enter the # of the staff member to remove: "))
     if choice < 1 or choice > len(rows):
         print("Invalid number.")
         print("++++++++++++++++++++++++++++++++++")
         return
+    # -1 because the list starts at 1 but python starts at 0
     shift_id = rows[choice - 1][0]
     staff_id = rows[choice - 1][4]
     name = rows[choice - 1][5]
@@ -361,8 +374,8 @@ def removeStaffFromShift(conn):
     print("++++++++++++++++++++++++++++++++++")
 
 
-# Option 8: Find cats with health records within selected date  range
-    # User can see which cats have health records whith in a selected date range.  
+# option 8: find cats with health records in a date range
+    # joins cats with healthrecords and shows visits between the two dates
 def findCatsByDate(conn):
     print("++++++++++++++++++++++++++++++++++")
     print("8. Find cats with health records within selected date  range")
@@ -375,7 +388,8 @@ def findCatsByDate(conn):
     if end_date is None:
         return
 
-    # Checking end date is not before start date
+    # end date cant be before start date
+    # comparing strings works here since theyre all yyyy-mm-dd
     while end_date < start_date:
         print("Ending date cannot be earlier than starting date.")
         end_date = validateDate("Enter ending date (YYYY-MM-DD): ")
@@ -404,7 +418,8 @@ def findCatsByDate(conn):
         print(f"No health records found for dates {start_date} to {end_date}.")
     print("++++++++++++++++++++++++++++++++++")
 
-# Main menu
+# main menu
+# opens the database, makes the view, then loops until the user picks 9
 def main():
     database = "Checkpoint2-dbase.sqlite3"
     conn = openConnection(database)
