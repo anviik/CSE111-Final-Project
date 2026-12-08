@@ -12,8 +12,6 @@ def closeConnection(conn):
 def createShiftStaffView(conn):
     sql = """
             DROP VIEW IF EXISTS ShiftStaff;
-
-
             CREATE VIEW ShiftStaff AS
             SELECT shift_date, min_staff, area
             FROM Shifts;
@@ -21,18 +19,14 @@ def createShiftStaffView(conn):
     conn.executescript(sql)
 
 # Option 1: Search cats by breed
-    # User types a breed (or part of one) and sees matching cats,
-    # using INNER JOIN between Cats table and Breeds table
+    # User types a breed (or part of a multibreed) and sees matching cats using INNER JOIN between Cats table and Breeds table
 def searchCatsByBreed(conn):
     print("++++++++++++++++++++++++++++++++++")
     print("1. Search cats by breed")
-    breed = input("Enter breed or part of it (e.g. shorthair): ")
+    breed = input("Enter breed or part of it (ex: persian): ")
 
     sql = """
-        SELECT c.cat_id,
-            c.cat_name,
-            c.breed_name,
-            b.size
+        SELECT c.cat_id,c.cat_name, c.breed_name, b.size
         FROM Cats c
         INNER JOIN Breeds b
             ON c.breed_name = b.breed_name
@@ -63,36 +57,25 @@ def addCat(conn):
     age = int(input("Enter cat's age: "))
     weight = float(input("Enter cat's weight: "))
     intake_date = input("Enter cat's intake date (YYYY-MM-DD): ")
-
-
     sql = """
         INSERT INTO Cats (cat_name, breed_name, age,
                             weight, intake_date, in_shelter)
         VALUES (?, ?, ?, ?, ?, 1);
     """
-
     conn.execute(sql, ( cat_name, breed_name, age,
                        weight, intake_date ))
-
     conn.commit()
     print("New cat successfully added!")
     print("++++++++++++++++++++++++++++++++++")
 
 # Option 3: Foster homes with open spots
-    # User sees which fosters have room for more cats.
-    # COUNT + GROUP BY counts each foster's current cats
-    # (a placement with no end_date means the cat is still there)
+    # User sees which fosters have room for more cats.COUNT + GROUP BY counts each foster's current cats (a placement with no end_date means the cat is still there)
 def fosterOpenSpots(conn):
     print("++++++++++++++++++++++++++++++++++")
-    print("3. Foster homes with open spots")
+    print("3. Foster homes with minimum open spots")
     min_open = int(input("Show fosters with at least how many open spots? "))
-
     sql = """
-        SELECT f.foster_id,
-            f.foster_firstname,
-            f.max_capacity,
-            COUNT(fp.cat_id) AS current_cats,
-            f.max_capacity - COUNT(fp.cat_id) AS open_spots
+        SELECT f.foster_id, f.foster_firstname, f.max_capacity, COUNT(fp.cat_id) AS current_cats, f.max_capacity - COUNT(fp.cat_id) AS open_spots
         FROM Foster f
         LEFT JOIN FosterPlacement fp
             ON f.foster_id = fp.foster_id
@@ -103,7 +86,6 @@ def fosterOpenSpots(conn):
     """
     cursor = conn.execute(sql, (min_open,))
     rows = cursor.fetchall()
-
     if rows:
         print("\nFoster ID  Name         Capacity   Current   Open Spots")
         print("--------------------------------------------------------")
@@ -116,8 +98,6 @@ def fosterOpenSpots(conn):
 # Option 4: View shift staffing information
     # user can view minimum number of staff for each
     # shift date from an area of their choice
-
-
 def viewShiftStaff(conn):
     print("++++++++++++++++++++++++++++++++++")
     print("4. View shift staffing information for desired area: ")
@@ -147,9 +127,7 @@ def viewShiftStaff(conn):
     print("++++++++++++++++++++++++++++++++++")
 
 # Option 5: Place a cat with a foster
-    # User places a cat with a foster. Inserting into FosterPlacement
-    # fires the trigger trg_new_foster_placement, which sets the
-    # cat's in_shelter to 0 (cat is no longer in the shelter)
+    # User places a cat with a foster. Inserting into FosterPlacement runs trg_new_foster_placement, which sets the cat's in_shelter to 0 (cat no longer in the shelter)
 def placeCatWithFoster(conn):
     print("++++++++++++++++++++++++++++++++++")
     print("5. Place a cat with a foster")
@@ -157,21 +135,21 @@ def placeCatWithFoster(conn):
     foster_id = int(input("Enter foster ID (see option 3 for open spots): "))
     start_date = input("Enter start date (YYYY-MM-DD): ")
 
-    # check that the cat exists
+    # check cat exists
     cursor = conn.execute("SELECT cat_name FROM Cats WHERE cat_id = ?;", (cat_id,))
     cat = cursor.fetchone()
     if cat is None:
         print("No cat found with that ID.")
         return
 
-    # check that the foster exists
+    # check foster exists
     cursor = conn.execute("SELECT max_capacity FROM Foster WHERE foster_id = ?;", (foster_id,))
     foster = cursor.fetchone()
     if foster is None:
         print("No foster found with that ID.")
         return
 
-    # check that the foster has room
+    # check that foster has room
     cursor = conn.execute("""
         SELECT COUNT(*)
         FROM FosterPlacement
@@ -180,7 +158,7 @@ def placeCatWithFoster(conn):
     """, (foster_id,))
     current_cats = cursor.fetchone()[0]
     if current_cats >= foster[0]:
-        print("That foster is already full.")
+        print("Foster is already full.")
         return
 
     sql = """
@@ -236,39 +214,12 @@ def updateMinStaff(conn):
     print("++++++++++++++++++++++++++++++++++")
 
 # Option 7: Remove a staff member from a shift
-    # User sees who is working a shift, then removes
-    # one staff member from it (DELETE from ShiftAssignment)
+    # User removes a staff member from a shift (DELETE from ShiftAssignment table)
 def removeStaffFromShift(conn):
     print("++++++++++++++++++++++++++++++++++")
     print("7. Remove a staff member from a shift")
+    staff_id = int(input("Enter staff ID: "))
     shift_id = int(input("Enter shift ID: "))
-
-    # show staff on this shift, using INNER JOIN to get their names
-    sql = """
-        SELECT sa.staff_id,
-            s.staff_firstname,
-            s.staff_lastname,
-            sa.assigned_role
-        FROM ShiftAssignment sa
-        INNER JOIN Staff s
-            ON sa.staff_id = s.staff_id
-        WHERE sa.shift_id = ?;
-    """
-    cursor = conn.execute(sql, (shift_id,))
-    rows = cursor.fetchall()
-
-    if not rows:
-        print("No staff are assigned to that shift.")
-        return
-
-    print("\nStaff ID   Name                  Role")
-    print("-----------------------------------------------")
-    for row in rows:
-        name = row[1] + " " + row[2]
-        print(f"{row[0]:<11}{name:<22}{row[3]}")
-
-    staff_id = int(input("\nEnter staff ID to remove: "))
-
     sql = """
         DELETE FROM ShiftAssignment
         WHERE staff_id = ?
@@ -276,12 +227,12 @@ def removeStaffFromShift(conn):
     """
     cursor = conn.execute(sql, (staff_id, shift_id))
     conn.commit()
-
     if cursor.rowcount > 0:
         print(f"Staff {staff_id} was removed from shift {shift_id}!")
     else:
         print(f"Staff {staff_id} is not on shift {shift_id}.")
     print("++++++++++++++++++++++++++++++++++")
+
 
 # Option 8: Find cats seen by a vet between dates
     # User can see which cats had saw the vet during a lapse of time.  
