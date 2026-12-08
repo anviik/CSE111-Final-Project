@@ -14,12 +14,9 @@ def validateAge():
     while True:
         try:
             age = int(input("Enter cat's age: "))
-
             if age >= 0:
                 return age
-
             print("Age cannot be negative.")
-
         except ValueError:
             print("Please enter a valid whole number.")
 
@@ -28,12 +25,9 @@ def validateWeight():
     while True:
         try:
             weight = float(input("Enter cat's weight: "))
-
             if weight > 0:
                 return weight
-
             print("Weight must be greater than 0.")
-
         except ValueError:
             print("Please enter a valid number.")
 
@@ -41,64 +35,50 @@ def validateWeight():
 def validateArea():
     while True:
         area = input("Enter desired area (A, B, C): ").upper()
-
         if area in ("A", "B", "C"):
             return area
-
         print("\nInvalid area. Please enter A, B, or C.")
         print("1. Try again")
         print("2. Return to main menu")
-
         choice = input("Enter your choice: ")
-
         if choice == "2":
             return None
         elif choice != "1":
             print("Invalid choice. Returning to main menu.")
             return None
-        
 
 # Validate minimum staff
 def validateMinStaff():
     while True:
         try:
             min_staff = int(input("Enter new minimum amount of staff: "))
-
             if min_staff > 0:
                 return min_staff
             print("Minimum staff must be greater than 0.")
 
         except ValueError:
             print("Invalid input. Please enter a whole number.")
-
         print("1. Try again")
         print("2. Return to main menu")
-
         choice = input("Enter your choice: ")
-
         if choice == "2":
             return None
         elif choice != "1":
             print("Invalid choice. Returning to main menu.")
             return None
         
-
 # Validate date
 def validateDate(prompt):
     while True:
         date = input(prompt)
-
         try:
             datetime.strptime(date, "%Y-%m-%d")
             return date
-
         except ValueError:
             print("Invalid date. Please use YYYY-MM-DD.")
             print("1. Try again")
             print("2. Return to main menu")
-
             choice = input("Enter your choice: ")
-
             if choice == "2":
                 return None
             elif choice != "1":
@@ -110,7 +90,6 @@ def validateText(prompt):
         value = input(prompt).strip()
         if value:
             return value
-
         print("This field cannot be empty.")
 
 #CREATE ShiftStaff View with python
@@ -129,7 +108,6 @@ def searchCatsByBreed(conn):
     print("++++++++++++++++++++++++++++++++++")
     print("1. Search cats by breed")
     breed = input("Enter breed or part of it (ex: shorthair): ")
-
     sql = """
         SELECT c.cat_id,c.cat_name, c.breed_name, b.size
         FROM Cats c
@@ -138,10 +116,8 @@ def searchCatsByBreed(conn):
         WHERE c.breed_name LIKE ?
         ORDER BY c.cat_name;
     """
-    # % lets LIKE match part of the breed name
     cursor = conn.execute(sql, ("%" + breed + "%",))
     rows = cursor.fetchall()
-
     if rows:
         print("\nCat ID   Cat Name     Breed                 Size")
         print("--------------------------------------------------")
@@ -152,8 +128,7 @@ def searchCatsByBreed(conn):
     print("++++++++++++++++++++++++++++++++++")
 
 # Option 2: Add a new cat
-    # User can add a new cat to the system
-    # inputs all required info
+    # User can add a new cat to the system inputs all required info
 def addCat(conn):
     print("++++++++++++++++++++++++++++++++++")
     print("2. Add a New Cat")
@@ -213,36 +188,28 @@ def fosterOpenSpots(conn):
     print("++++++++++++++++++++++++++++++++++")
 
 # Option 4: View shift staffing information
-    # user can view minimum number of staff for each
-    # shift date from an area of their choice
+    # user can view minimum number of staff for each shift date from an area of their choice
 def viewShiftStaff(conn):
     print("++++++++++++++++++++++++++++++++++")
     print("4. View shift staffing information")
-
     area = validateArea()
-
     if area is None:
         return
-
     sql = """
         SELECT area, shift_date, min_staff
         FROM ShiftStaff
         WHERE area = ?
         ORDER BY shift_date;
     """
-
     cursor = conn.execute(sql, (area,))
     rows = cursor.fetchall()
-
     if rows:
         print("\nArea     Shift Date       Minimum Staff")
         print("---------------------------------------")
-
         for row in rows:
             print(f"{row[0]:<9}{row[1]:<17}{row[2]}")
     else:
         print("No shift information found for that area.")
-
     print("++++++++++++++++++++++++++++++++++")
 
 # Option 5: Place a cat with a foster
@@ -343,23 +310,54 @@ def updateMinStaff(conn):
     print("++++++++++++++++++++++++++++++++++")
 
 # Option 7: Remove a staff member from a shift
-    # User removes a staff member from a shift (DELETE from ShiftAssignment table)
+    # User picks a date and sees who is working that day (with staff ID and shift ID), then removes a staff member from a shift (DELETE from ShiftAssignment table)
 def removeStaffFromShift(conn):
     print("++++++++++++++++++++++++++++++++++")
     print("7. Remove a staff member from a shift")
-    staff_id = int(input("Enter staff ID: "))
-    shift_id = int(input("Enter shift ID: "))
+    shift_date = validateDate("Enter shift date (YYYY-MM-DD): ")
+    if shift_date is None:
+        return
+
+    # show everyone working that day so the user can find the IDs
+    cursor = conn.execute("""
+        SELECT sh.shift_id, sh.area, sh.shift_start, sh.shift_end,
+               s.staff_id, s.staff_firstname || ' ' || s.staff_lastname, sa.assigned_role
+        FROM ShiftAssignment sa
+        INNER JOIN Shifts sh ON sa.shift_id = sh.shift_id
+        INNER JOIN Staff s ON sa.staff_id = s.staff_id
+        WHERE sh.shift_date = ?
+        ORDER BY sh.shift_id, s.staff_id;
+    """, (shift_date,))
+    rows = cursor.fetchall()
+    if not rows:
+        print(f"No staff are assigned to shifts on {shift_date}.")
+        print("++++++++++++++++++++++++++++++++++")
+        return
+
+    print("\n#    Shift ID  Area  Time         Name                 Role")
+    print("--------------------------------------------------------------------------")
+    for i, row in enumerate(rows, start=1):
+        print(f"{i:<5}{row[0]:<10}{row[1]:<6}{row[2] + '-' + row[3]:<13}{row[5]:<21}{row[6]}")
+    print()
+
+    # user picks a row number instead of typing staff ID and shift ID
+    choice = int(input("Enter the # of the staff member to remove: "))
+    if choice < 1 or choice > len(rows):
+        print("Invalid number.")
+        print("++++++++++++++++++++++++++++++++++")
+        return
+    shift_id = rows[choice - 1][0]
+    staff_id = rows[choice - 1][4]
+    name = rows[choice - 1][5]
+
     sql = """
         DELETE FROM ShiftAssignment
         WHERE staff_id = ?
             AND shift_id = ?;
     """
-    cursor = conn.execute(sql, (staff_id, shift_id))
+    conn.execute(sql, (staff_id, shift_id))
     conn.commit()
-    if cursor.rowcount > 0:
-        print(f"Staff {staff_id} was removed from shift {shift_id}!")
-    else:
-        print(f"Staff {staff_id} is not on shift {shift_id}.")
+    print(f"{name} was removed from shift {shift_id}!")
     print("++++++++++++++++++++++++++++++++++")
 
 
