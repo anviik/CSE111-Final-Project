@@ -219,7 +219,9 @@ def placeCatWithFoster(conn):
     print("5. Place a cat with a foster")
     cat_id = int(input("Enter cat ID: "))
     foster_id = int(input("Enter foster ID (see option 3 for open spots): "))
-    start_date = input("Enter start date (YYYY-MM-DD): ")
+    start_date = validateDate("Enter start date (YYYY-MM-DD): ")
+    if start_date is None:
+        return
 
     # check cat exists
     cursor = conn.execute("SELECT cat_name FROM Cats WHERE cat_id = ?;", (cat_id,))
