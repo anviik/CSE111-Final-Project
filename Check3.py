@@ -75,8 +75,8 @@ def validateDate(prompt):
             datetime.strptime(date, "%Y-%m-%d")
             return date
         except ValueError:
-            print("Invalid date. Please use YYYY-MM-DD.")
-            print("1. Try again")
+            print("Invalid date.")
+            print("1. Try again. Please use YYYY-MM-DD.")
             print("2. Return to main menu")
             choice = input("Enter your choice: ")
             if choice == "2":
@@ -279,11 +279,9 @@ def updateMinStaff(conn):
     min_staff = validateMinStaff()
     if min_staff is None:
         return
-
     area = validateArea()
     if area is None:
         return
-
     shift_date = validateDate("Enter date of Shift to update (YYYY-MM-DD): ")
     if shift_date is None:
         return
@@ -363,11 +361,11 @@ def removeStaffFromShift(conn):
     print("++++++++++++++++++++++++++++++++++")
 
 
-# Option 8: Find cats seen by a vet between dates
+# Option 8: Find cats with health records within selected date  range
     # User can see which cats have health records whith in a selected date range.  
 def findCatsByDate(conn):
     print("++++++++++++++++++++++++++++++++++")
-    print("8. Find cats seen by a vet between dates")
+    print("8. Find cats with health records within selected date  range")
        
     start_date = validateDate("Enter the starting date (YYYY-MM-DD): ")
     if start_date is None:
@@ -380,11 +378,9 @@ def findCatsByDate(conn):
     # Checking end date is not before start date
     while end_date < start_date:
         print("Ending date cannot be earlier than starting date.")
-        
         end_date = validateDate("Enter ending date (YYYY-MM-DD): ")
         if end_date is None:
             return
-
     sql = """
         SELECT c.cat_id,
             c.cat_name,
@@ -405,7 +401,7 @@ def findCatsByDate(conn):
         for row in rows:
             print(f"{row[0]:<11}{row[1]:<13}{row[2]}")
     else:
-        print(f"No vet visits found for dates {start_date} to {end_date}.")
+        print(f"No health records found for dates {start_date} to {end_date}.")
     print("++++++++++++++++++++++++++++++++++")
 
 # Main menu
@@ -423,7 +419,7 @@ def main():
         print("5. Place a cat with a foster")
         print("6. Update minimum staff required")
         print("7. Remove a staff member from a shift")
-        print("8. Find cats seen by a vet between certain dates")
+        print("8. Find cats with healthrecords within selected date range")
         print("9. Exit")
         choice = input("Enter your choice: ")
         # if the user types letters where a number is expected,
